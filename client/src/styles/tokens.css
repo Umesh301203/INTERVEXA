@@ -1,0 +1,81 @@
+:root {
+  /* Public Dark Navy & Violet SaaS Theme */
+  --bg-base: #070814;
+  --bg-surface: #0e1024;
+  --bg-elevated: #151836;
+  --bg-card: rgba(18, 21, 46, 0.72);
+  --bg-card-hover: rgba(24, 28, 60, 0.88);
+  --bg-glass: rgba(10, 12, 28, 0.78);
+
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-medium: rgba(148, 163, 184, 0.24);
+  --border-accent: rgba(139, 92, 246, 0.45);
+
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --accent-primary: #7c3aed;
+  --accent-secondary: #6366f1;
+  --accent-bright: #a855f7;
+  --accent-soft: rgba(124, 58, 237, 0.16);
+
+  --success: #22c55e;
+  --success-soft: rgba(34, 197, 94, 0.14);
+  --error: #f87171;
+  --error-soft: rgba(248, 113, 113, 0.14);
+  --warning: #fbbf24;
+
+  --gradient-brand: linear-gradient(135deg, #7c3aed 0%, #6366f1 52%, #a855f7 100%);
+  --gradient-brand-hover: linear-gradient(135deg, #8b5cf6 0%, #818cf8 52%, #c084fc 100%);
+  --btn-gradient: linear-gradient(135deg, #4b2585 0%, #35165f 50%, #24103f 100%);
+  --btn-gradient-hover: linear-gradient(135deg, #5b2fa0 0%, #411c75 50%, #2d1550 100%);
+  --btn-primary-gradient: linear-gradient(120deg, #5b2fa0 0%, #7c3aed 30%, #9333ea 52%, #6d28d9 76%, #4b2585 100%);
+  --btn-primary-gradient-hover: linear-gradient(120deg, #6d38bd 0%, #8b5cf6 30%, #a855f7 52%, #7c3aed 76%, #5b2fa0 100%);
+  --btn-border: rgba(167, 139, 250, 0.3);
+  --btn-primary-border: rgba(196, 181, 253, 0.42);
+  --btn-border-hover: rgba(196, 181, 253, 0.5);
+  --btn-shadow: 0 6px 18px rgba(36, 16, 63, 0.45);
+  --btn-shadow-hover: 0 10px 24px rgba(75, 37, 133, 0.48), 0 0 0 1px rgba(196, 181, 253, 0.24);
+  --gradient-text: linear-gradient(135deg, #ffffff 0%, #e9d5ff 52%, #a78bfa 100%);
+  --gradient-surface: linear-gradient(180deg, rgba(124, 58, 237, 0.1) 0%, rgba(14, 16, 36, 0) 100%);
+
+  --shadow-sm: 0 4px 16px rgba(3, 4, 14, 0.35);
+  --shadow-md: 0 12px 32px rgba(3, 4, 14, 0.45);
+  --shadow-lg: 0 24px 60px rgba(3, 4, 14, 0.65);
+  --glow-violet: 0 0 42px rgba(124, 58, 237, 0.28);
+
+  /* Authenticated Workspace & Dashboard Theme Tokens (Dark Navy & Violet) */
+  --dash-sidebar-bg: #080a19;
+  --dash-sidebar-hover: rgba(124, 58, 237, 0.14);
+  --dash-content-bg: #070814;
+  --dash-card-bg: rgba(15, 18, 40, 0.84);
+  --dash-card-elevated: rgba(22, 26, 56, 0.94);
+  --dash-border: rgba(148, 163, 184, 0.15);
+  --dash-border-accent: rgba(139, 92, 246, 0.42);
+  --dash-text-primary: #f8fafc;
+  --dash-text-secondary: #cbd5e1;
+  --dash-text-muted: #94a3b8;
+  --dash-accent: #8b5cf6;
+  --dash-shadow: 0 12px 32px rgba(2, 4, 16, 0.48);
+  --dash-glow: 0 0 28px rgba(124, 58, 237, 0.18);
+
+  /* Typography */
+  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* Layout & Radii */
+  --container-max: 1200px;
+  --nav-height: 76px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
+
+  /* Transitions */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 180ms var(--ease-out);
+  --transition-base: 260ms var(--ease-out);
+  --transition-slow: 480ms var(--ease-out);
+}

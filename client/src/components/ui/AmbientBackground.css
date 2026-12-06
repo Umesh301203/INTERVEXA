@@ -1,0 +1,147 @@
+.ambient-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.ambient-gradient-wash {
+  position: absolute;
+  inset: -12%;
+  background:
+    radial-gradient(60% 50% at 22% 24%, rgba(124, 58, 237, 0.2), transparent 70%),
+    radial-gradient(55% 48% at 78% 22%, rgba(99, 102, 241, 0.16), transparent 70%),
+    radial-gradient(50% 44% at 52% 82%, rgba(56, 189, 248, 0.12), transparent 72%);
+  background-size: 135% 135%;
+  animation: ambientWashShift 18s ease-in-out infinite alternate;
+  will-change: transform, opacity;
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.55;
+  will-change: transform;
+}
+
+.ambient-orb-primary {
+  width: 520px;
+  height: 520px;
+  top: -160px;
+  right: -120px;
+  background: radial-gradient(circle, rgba(124, 58, 237, 0.42) 0%, transparent 70%);
+  animation: orbDrift 18s ease-in-out infinite;
+}
+
+.ambient-orb-secondary {
+  width: 440px;
+  height: 440px;
+  bottom: -140px;
+  left: -140px;
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.34) 0%, transparent 70%);
+  animation: orbDriftReverse 22s ease-in-out infinite;
+}
+
+.ambient-orb-tertiary {
+  width: 360px;
+  height: 360px;
+  top: 28%;
+  left: 38%;
+  opacity: 0.34;
+  background: radial-gradient(circle, rgba(56, 189, 248, 0.28) 0%, transparent 72%);
+  animation: orbFloatSoft 24s ease-in-out infinite;
+}
+
+.ambient-spotlight {
+  position: absolute;
+  inset: 0;
+  opacity: var(--spot-opacity, 0.7);
+  background:
+    radial-gradient(
+      540px circle at var(--spot-x, 50%) var(--spot-y, 28%),
+      rgba(139, 92, 246, 0.16),
+      transparent 64%
+    ),
+    radial-gradient(
+      260px circle at var(--spot-x, 50%) var(--spot-y, 28%),
+      rgba(167, 139, 250, 0.12),
+      transparent 60%
+    );
+  transition: opacity 0.35s ease;
+}
+
+.ambient-grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 30%, black 25%, transparent 78%);
+}
+
+.ambient-particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(196, 181, 253, 0.62);
+  box-shadow: 0 0 12px rgba(167, 139, 250, 0.72);
+  animation: particleFloat 7s ease-in-out infinite;
+}
+
+@keyframes ambientWashShift {
+  0% {
+    transform: translate3d(-2%, -1%, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(2%, 1.5%, 0) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-1%, 2%, 0) scale(1.02);
+    opacity: 0.9;
+  }
+}
+
+@keyframes orbFloatSoft {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-28px, 22px, 0) scale(1.08);
+  }
+}
+
+@media (max-width: 768px) {
+  .ambient-orb-primary {
+    width: 320px;
+    height: 320px;
+  }
+
+  .ambient-orb-secondary {
+    width: 280px;
+    height: 280px;
+  }
+
+  .ambient-orb-tertiary {
+    width: 220px;
+    height: 220px;
+  }
+
+  .ambient-spotlight {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-gradient-wash,
+  .ambient-orb,
+  .ambient-particle {
+    animation: none;
+  }
+}

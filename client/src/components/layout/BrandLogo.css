@@ -1,0 +1,101 @@
+.brand-logo-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.brand-home-emblem {
+  width: 40px;
+  height: 34px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 10px rgba(139, 92, 246, 0.35));
+}
+
+.brand-home-divider {
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(167, 139, 250, 0.65) 50%,
+    transparent 100%
+  );
+  flex-shrink: 0;
+}
+
+.brand-home-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  font-family: var(--font-heading);
+  font-weight: 800;
+  font-size: 1.18rem;
+  letter-spacing: 0.1em;
+  line-height: 1;
+}
+
+.brand-home-letters {
+  background: linear-gradient(180deg, #ffffff 0%, #ede9fe 65%, #ddd6fe 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.brand-home-accent-a {
+  width: 19px;
+  height: 17px;
+  display: block;
+  margin-left: 1px;
+  filter: drop-shadow(0 0 8px rgba(139, 92, 246, 0.4));
+}
+
+/* Compact sizing inside dashboard sidebar */
+.dash-sidebar .brand-logo-home {
+  gap: 8px;
+}
+
+.dash-sidebar .brand-home-emblem {
+  width: 34px;
+  height: 29px;
+}
+
+.dash-sidebar .brand-home-divider {
+  height: 18px;
+}
+
+.dash-sidebar .brand-home-wordmark {
+  font-size: 1.02rem;
+  letter-spacing: 0.08em;
+}
+
+.dash-sidebar .brand-home-accent-a {
+  width: 16px;
+  height: 14px;
+}
+
+@media (max-width: 640px) {
+  .brand-logo-home {
+    gap: 8px;
+  }
+
+  .brand-home-emblem {
+    width: 34px;
+    height: 28px;
+  }
+
+  .brand-home-divider {
+    height: 18px;
+  }
+
+  .brand-home-wordmark {
+    font-size: 1rem;
+    letter-spacing: 0.08em;
+  }
+
+  .brand-home-accent-a {
+    width: 16px;
+    height: 14px;
+  }
+}
