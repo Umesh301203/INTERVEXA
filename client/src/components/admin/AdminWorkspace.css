@@ -184,7 +184,38 @@
 /* Table */
 .admin-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(139, 92, 246, 0.58) rgba(10, 12, 28, 0.8);
+}
+
+.admin-table-wrap::-webkit-scrollbar {
+  height: 7px;
+}
+
+.admin-table-wrap::-webkit-scrollbar-track {
+  background: rgba(10, 12, 28, 0.85);
+  border-radius: 9999px;
+}
+
+.admin-table-wrap::-webkit-scrollbar-thumb {
+  background: linear-gradient(
+    90deg,
+    rgba(124, 58, 237, 0.56) 0%,
+    rgba(167, 139, 250, 0.68) 100%
+  );
+  border-radius: 9999px;
+  border: 1px solid rgba(10, 12, 28, 0.7);
+}
+
+.admin-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(
+    90deg,
+    rgba(139, 92, 246, 0.85) 0%,
+    rgba(192, 132, 252, 0.92) 100%
+  );
 }
 
 .admin-table {
@@ -481,9 +512,13 @@
 
 .admin-option-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
+}
+
+.admin-option-row > * {
+  min-width: 0;
 }
 
 /* Toast Notifications */
@@ -604,6 +639,53 @@
   .dash-quick-links {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .admin-table {
+    font-size: 0.84rem;
+  }
+
+  .admin-table th,
+  .admin-table td {
+    padding: 10px 9px;
+  }
+
+  .admin-table .pill {
+    padding: 3px 8px;
+    font-size: 0.74rem;
+  }
+
+  .admin-cell-sub {
+    max-width: 240px;
+  }
+}
+
+@media (max-width: 768px) {
+  .admin-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    width: 100%;
+    flex: none;
+  }
+
+  .admin-search-wrap {
+    grid-column: 1 / -1;
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .admin-select-compact {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .icon-action-btn,
+  .modal-close-btn {
+    width: 38px;
+    height: 38px;
+  }
 }
 
 @media (max-width: 640px) {
@@ -611,11 +693,26 @@
   .dash-quick-links,
   .admin-form-grid-2,
   .admin-form-grid-3 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .admin-select-compact {
-    width: 100%;
-    max-width: none;
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-header,
+  .modal-body,
+  .modal-footer {
+    padding-inline: 16px;
+  }
+}
+
+@media (max-width: 359px) {
+  .admin-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .admin-option-row {
+    gap: 6px;
   }
 }

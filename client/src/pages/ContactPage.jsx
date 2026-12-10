@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
-  CheckCircle2,
   Clock,
+  Info,
   Mail,
   MessageSquare,
   Send,
@@ -25,28 +25,7 @@ const INITIAL_FORM = {
 export function ContactPage() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-
-  const validate = () => {
-    const nextErrors = {};
-
-    if (!form.name.trim() || form.name.trim().length < 2) {
-      nextErrors.name = 'Please enter your name (at least 2 characters).';
-    }
-    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) {
-      nextErrors.email = 'Please enter a valid email address.';
-    }
-    if (!form.subject.trim() || form.subject.trim().length < 3) {
-      nextErrors.subject = 'Please enter a brief subject.';
-    }
-    if (!form.message.trim() || form.message.trim().length < 10) {
-      nextErrors.message = 'Please enter a message of at least 10 characters.';
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
-  };
+  const [unavailableAttempted, setUnavailableAttempted] = useState(false);
 
   const handleChange = (field) => (event) => {
     const value = event.target.value;
@@ -58,16 +37,7 @@ export function ContactPage() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    setSubmitted(false);
-
-    if (!validate()) return;
-
-    setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
-      setSubmitted(true);
-      setForm(INITIAL_FORM);
-    }, 450);
+    setUnavailableAttempted(true);
   };
 
   return (
@@ -164,19 +134,17 @@ export function ContactPage() {
               </p>
 
               <form className="contact-form" onSubmit={handleSubmit} noValidate>
-                {submitted && (
-                  <div
-                    className="form-status-banner form-status-success"
-                    role="status"
-                  >
-                    <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 2 }} />
-                    <span>
-                      Your message passed validation and has been recorded
-                      locally for this preview. Backend message delivery will be
-                      connected in a later phase.
-                    </span>
-                  </div>
-                )}
+                <div
+                  className="form-status-banner form-status-info"
+                  role="status"
+                >
+                  <Info size={18} style={{ flexShrink: 0, marginTop: 2 }} />
+                  <span>
+                    {unavailableAttempted
+                      ? 'Unable to submit: online contact form submission is currently unavailable and your message was not sent or saved. Please reach out via support@intervexa.app.'
+                      : 'Online contact form submission is currently unavailable. No messages are sent or stored through this form — please contact support@intervexa.app directly.'}
+                  </span>
+                </div>
 
                 <div className="contact-form-row">
                   <Input
@@ -227,10 +195,10 @@ export function ContactPage() {
                   type="submit"
                   variant="primary"
                   size="lg"
-                  isLoading={isSubmitting}
+                  disabled
                   rightIcon={<Send size={17} />}
                 >
-                  Send Message
+                  Contact Submission Unavailable
                 </Button>
               </form>
             </Card>

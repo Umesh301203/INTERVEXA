@@ -125,7 +125,18 @@ function computePopoverCoords(targetRect, popWidth, popHeight) {
   let top;
   let left;
 
-  if (spaceRight >= popWidth + gap) {
+  if (vw <= 640) {
+    left = (vw - popWidth) / 2;
+    if (spaceBottom >= popHeight + gap) {
+      top = targetRect.bottom + gap;
+    } else if (spaceTop >= popHeight + gap) {
+      top = targetRect.top - popHeight - gap;
+    } else if (targetRect.top > vh / 2) {
+      top = VIEWPORT_MARGIN;
+    } else {
+      top = Math.max(VIEWPORT_MARGIN, vh - popHeight - VIEWPORT_MARGIN);
+    }
+  } else if (spaceRight >= popWidth + gap) {
     left = targetRect.right + gap;
     top = targetRect.top + targetRect.height / 2 - popHeight / 2;
   } else if (spaceBottom >= popHeight + gap) {
@@ -207,9 +218,10 @@ function OnboardingTourSession({
         const prefersReduced = window.matchMedia?.(
           '(prefers-reduced-motion: reduce)'
         )?.matches;
+        const isSmallViewport = window.innerWidth <= 768;
         targetEl.scrollIntoView({
-          behavior: prefersReduced ? 'auto' : 'smooth',
-          block: 'nearest',
+          behavior: isSmallViewport || prefersReduced ? 'auto' : 'smooth',
+          block: isSmallViewport ? 'center' : 'nearest',
           inline: 'nearest',
         });
       }

@@ -269,3 +269,26 @@
     transition: none;
   }
 }
+
+@media (max-width: 768px) {
+  .tour-skip-btn {
+    min-height: 38px;
+    padding: 6px 12px;
+  }
+}
+
+@media (max-width: 640px) {
+  .tour-popover {
+    width: calc(100vw - 20px);
+    padding: 16px;
+  }
+
+  .tour-modal-card {
+    width: calc(100vw - 24px);
+    padding: 20px 18px 18px;
+  }
+
+  .tour-footer-row {
+    flex-wrap: wrap;
+  }
+}

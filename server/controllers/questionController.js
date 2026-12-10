@@ -468,7 +468,6 @@ const getCatalogOptions = async (req, res) => {
       interviewModes: [
         { value: 'mcq', label: 'MCQ Practice' },
         { value: 'text', label: 'Text-Based Interview' },
-        { value: 'mixed', label: 'Mixed (MCQ + Text)' },
       ],
     },
   });

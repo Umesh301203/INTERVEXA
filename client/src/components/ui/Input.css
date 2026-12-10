@@ -120,3 +120,11 @@
   font-size: 0.8125rem;
   color: var(--text-muted);
 }
+
+@media (max-width: 768px) {
+  .field-toggle-btn {
+    width: 38px;
+    height: 38px;
+    right: 6px;
+  }
+}

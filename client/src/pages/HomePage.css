@@ -931,6 +931,18 @@
   }
 }
 
+@media (max-width: 768px) {
+  .hero-carousel-dot {
+    position: relative;
+  }
+
+  .hero-carousel-dot::after {
+    content: '';
+    position: absolute;
+    inset: -14px -3px;
+  }
+}
+
 @keyframes ctaAmbientPulse {
   0% {
     transform: translate3d(-2%, -2%, 0) scale(1);

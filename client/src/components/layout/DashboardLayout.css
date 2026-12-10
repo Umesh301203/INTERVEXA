@@ -521,6 +521,7 @@
 }
 
 .dash-white-card {
+  min-width: 0;
   background: linear-gradient(
     155deg,
     rgba(20, 24, 52, 0.88) 0%,
@@ -672,8 +673,8 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 34px;
-    height: 34px;
+    width: 40px;
+    height: 40px;
     border-radius: 8px;
     border: 1px solid var(--btn-border);
     background: var(--btn-gradient);
@@ -741,8 +742,12 @@
     padding-inline: 18px;
   }
 
+  .dash-white-card {
+    padding: 18px;
+  }
+
   .dash-profile-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
