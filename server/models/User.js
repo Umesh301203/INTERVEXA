@@ -71,6 +71,12 @@ const userSchema = new mongoose.Schema(
       default: '',
     },
 
+    profilePicturePublicId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+
     onboardingStatus: {
       type: String,
       enum: {
@@ -93,6 +99,11 @@ const userSchema = new mongoose.Schema(
     resetPasswordExpires: {
       type: Date,
       select: false,
+    },
+
+    passwordChangedAt: {
+      type: Date,
+      default: null,
     },
   },
 

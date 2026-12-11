@@ -1,11 +1,6 @@
-const crypto = require('crypto');
 const path = require('path');
 const multer = require('multer');
-const { ensureUploadDir } = require('../utils/resumeStorage');
-const {
-  ALLOWED_AVATAR_EXTENSIONS,
-  ensureAvatarUploadDir,
-} = require('../utils/avatarStorage');
+const { ALLOWED_AVATAR_EXTENSIONS } = require('../utils/avatarStorage');
 
 const MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 const MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -21,21 +16,7 @@ const ALLOWED_MIME_TYPES = new Map([
 
 const ALLOWED_EXTENSIONS = new Set(['.pdf', '.doc', '.docx']);
 
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    try {
-      const dir = ensureUploadDir();
-      cb(null, dir);
-    } catch (error) {
-      cb(error);
-    }
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(String(file.originalname || '')).toLowerCase();
-    const safeExt = ALLOWED_EXTENSIONS.has(ext) ? ext : '.bin';
-    cb(null, `${crypto.randomUUID()}${safeExt}`);
-  },
-});
+const memoryStorage = multer.memoryStorage();
 
 const fileFilter = (req, file, cb) => {
   const ext = path.extname(String(file.originalname || '')).toLowerCase();
@@ -58,7 +39,7 @@ const fileFilter = (req, file, cb) => {
 };
 
 const upload = multer({
-  storage,
+  storage: memoryStorage,
   fileFilter,
   limits: {
     fileSize: MAX_RESUME_SIZE_BYTES,
@@ -104,22 +85,6 @@ const ALLOWED_AVATAR_MIME_TYPES = new Map([
   ['image/webp', ['.webp']],
 ]);
 
-const avatarStorage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    try {
-      const dir = ensureAvatarUploadDir();
-      cb(null, dir);
-    } catch (error) {
-      cb(error);
-    }
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(String(file.originalname || '')).toLowerCase();
-    const safeExt = ALLOWED_AVATAR_EXTENSIONS.has(ext) ? ext : '.bin';
-    cb(null, `${crypto.randomUUID()}${safeExt}`);
-  },
-});
-
 const avatarFileFilter = (req, file, cb) => {
   const ext = path.extname(String(file.originalname || '')).toLowerCase();
   const mime = String(file.mimetype || '').toLowerCase();
@@ -143,7 +108,7 @@ const avatarFileFilter = (req, file, cb) => {
 };
 
 const uploadAvatar = multer({
-  storage: avatarStorage,
+  storage: memoryStorage,
   fileFilter: avatarFileFilter,
   limits: {
     fileSize: MAX_AVATAR_SIZE_BYTES,

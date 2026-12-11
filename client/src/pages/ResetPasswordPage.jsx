@@ -27,8 +27,14 @@ export function ResetPasswordPage() {
 
   const validate = () => {
     const nextErrors = {};
-    if (!form.password || form.password.length < 6) {
-      nextErrors.password = 'New password must be at least 6 characters long.';
+    if (
+      !form.password ||
+      !form.password.trim() ||
+      form.password.length < 6 ||
+      form.password.length > 128
+    ) {
+      nextErrors.password =
+        'New password must be between 6 and 128 characters long (not blank spaces).';
     }
     if (form.confirmPassword !== form.password) {
       nextErrors.confirmPassword = 'Passwords do not match.';

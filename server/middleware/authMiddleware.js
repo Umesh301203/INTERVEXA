@@ -41,6 +41,19 @@ const protect = async (req, res, next) => {
       });
     }
 
+    if (user.passwordChangedAt && decoded.iat) {
+      const changedAtSec = Math.floor(
+        new Date(user.passwordChangedAt).getTime() / 1000
+      );
+      if (changedAtSec > decoded.iat) {
+        return res.status(401).json({
+          success: false,
+          message:
+            'Your session is no longer valid after a password change. Please log in again.',
+        });
+      }
+    }
+
     req.user = user;
     next();
   } catch (error) {

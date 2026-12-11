@@ -1,5 +1,8 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const { Readable } = require('stream');
+const cloudinaryService = require('../config/cloudinary');
 const Resume = require('../models/Resume');
 const { isValidObjectId } = require('../utils/queryHelpers');
 const {
@@ -118,9 +121,32 @@ const getMyResumes = async (req, res, next) => {
   }
 };
 
+const cleanupStoredResumeAsset = async (resumeLike) => {
+  if (!resumeLike) return;
+
+  try {
+    if (resumeLike.storageDriver === 'cloud') {
+      const publicId = resumeLike.cloudPublicId || resumeLike.storedName;
+      if (publicId) {
+        await cloudinaryService.deleteAsset(publicId, {
+          resourceType: resumeLike.cloudResourceType || 'raw',
+          deliveryType: resumeLike.cloudDeliveryType || 'authenticated',
+        });
+      }
+      return;
+    }
+
+    if (resumeLike.storedName) {
+      deleteStoredResumeFile(resumeLike.storedName);
+    }
+  } catch {
+    // Ignore best-effort asset cleanup failures after primary DB operations succeed
+  }
+};
+
 /**
  * POST /api/resumes
- * Uploads a validated resume (PDF/DOC/DOCX <= 5MB) and saves metadata in MongoDB.
+ * Uploads a validated resume (PDF/DOC/DOCX <= 5MB) to Cloudinary and saves metadata in MongoDB.
  */
 const uploadResume = async (req, res, next) => {
   if (!req.file) {
@@ -130,18 +156,33 @@ const uploadResume = async (req, res, next) => {
     });
   }
 
-  const storedName = req.file.filename;
-  const ext = path.extname(storedName).toLowerCase();
+  const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
   const originalName = sanitizeDisplayFilename(req.file.originalname);
+  let uploadedCloudMeta = null;
 
   try {
-    // Parse and validate readable resume content before committing DB changes
-    // so unreadable/scanned PDFs never displace a student's existing valid active resume.
+    // Parse and validate readable resume content in memory before uploading to Cloudinary
+    // so unreadable/scanned PDFs never leave cloud assets or displace existing valid resumes.
     const parsed = await extractAndAnalyzeResume({
-      storedName,
+      buffer: req.file.buffer,
       extension: ext,
     });
     const extractedPayload = toExtractedProfilePayload(parsed);
+
+    const targetPublicId = `${req.user._id}_${crypto.randomUUID()}${ext}`;
+    const uploadResult = await cloudinaryService.uploadBuffer(req.file.buffer, {
+      folder: cloudinaryService.CLOUDINARY_FOLDERS.RESUMES,
+      public_id: targetPublicId,
+      resource_type: 'raw',
+      type: 'authenticated',
+      overwrite: false,
+    });
+
+    uploadedCloudMeta = {
+      publicId: uploadResult.public_id,
+      resourceType: uploadResult.resource_type || 'raw',
+      deliveryType: uploadResult.type || 'authenticated',
+    };
 
     const existingCount = await Resume.countDocuments({ student: req.user._id });
     const shouldActivate =
@@ -159,11 +200,14 @@ const uploadResume = async (req, res, next) => {
     const resume = await Resume.create({
       student: req.user._id,
       originalName,
-      storedName,
+      storedName: uploadedCloudMeta.publicId,
       mimeType: req.file.mimetype,
       extension: ext,
       sizeBytes: req.file.size,
-      storageDriver: 'local',
+      storageDriver: 'cloud',
+      cloudPublicId: uploadedCloudMeta.publicId,
+      cloudResourceType: uploadedCloudMeta.resourceType,
+      cloudDeliveryType: uploadedCloudMeta.deliveryType,
       isActive: shouldActivate,
       extractionStatus: 'ready',
       extractionError: { code: '', message: '' },
@@ -175,9 +219,15 @@ const uploadResume = async (req, res, next) => {
     if (replaceId && isValidObjectId(replaceId)) {
       const oldResume = await Resume.findById(replaceId);
       if (oldResume && oldResume.student.toString() === req.user._id.toString()) {
-        const oldStoredName = oldResume.storedName;
+        const oldSnapshot = {
+          storageDriver: oldResume.storageDriver,
+          storedName: oldResume.storedName,
+          cloudPublicId: oldResume.cloudPublicId,
+          cloudResourceType: oldResume.cloudResourceType,
+          cloudDeliveryType: oldResume.cloudDeliveryType,
+        };
         await oldResume.deleteOne();
-        deleteStoredResumeFile(oldStoredName);
+        await cleanupStoredResumeAsset(oldSnapshot);
       }
     }
 
@@ -203,14 +253,24 @@ const uploadResume = async (req, res, next) => {
       },
     });
   } catch (error) {
-    // Clean up failed/orphaned uploaded file without modifying existing valid resumes
-    try {
-      deleteStoredResumeFile(storedName);
-    } catch {
-      // ignore cleanup failure
+    // Roll back any newly uploaded Cloudinary asset if DB persistence or follow-up steps fail
+    if (uploadedCloudMeta?.publicId) {
+      await cleanupStoredResumeAsset({
+        storageDriver: 'cloud',
+        cloudPublicId: uploadedCloudMeta.publicId,
+        cloudResourceType: uploadedCloudMeta.resourceType,
+        cloudDeliveryType: uploadedCloudMeta.deliveryType,
+      });
     }
     if (error instanceof ResumeExtractionError) {
       return res.status(error.statusCode || 422).json({
+        success: false,
+        code: error.code,
+        message: error.message,
+      });
+    }
+    if (error?.statusCode === 503 || error?.statusCode === 502) {
+      return res.status(error.statusCode).json({
         success: false,
         code: error.code,
         message: error.message,
@@ -283,6 +343,57 @@ const downloadResume = async (req, res, next) => {
       });
     }
 
+    const dispositionType =
+      req.query.preview === 'true' && resume.mimeType === 'application/pdf'
+        ? 'inline'
+        : 'attachment';
+
+    const safeDownloadName = sanitizeDisplayFilename(resume.originalName);
+
+    if (resume.storageDriver === 'cloud') {
+      const publicId = resume.cloudPublicId || resume.storedName;
+      if (!publicId) {
+        return res.status(404).json({
+          success: false,
+          message: 'Resume file could not be found on storage.',
+        });
+      }
+
+      let fileBuffer;
+      try {
+        fileBuffer = await cloudinaryService.fetchPrivateBuffer(publicId, {
+          resourceType: resume.cloudResourceType || 'raw',
+          deliveryType: resume.cloudDeliveryType || 'authenticated',
+        });
+      } catch (err) {
+        if (err?.statusCode === 404 || err?.code === 'MISSING_FILE') {
+          return res.status(404).json({
+            success: false,
+            message: 'Resume file could not be found on storage.',
+          });
+        }
+        if (err?.statusCode === 503 || err?.statusCode === 502) {
+          return res.status(err.statusCode).json({
+            success: false,
+            code: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+
+      res.setHeader('Content-Type', resume.mimeType);
+      res.setHeader(
+        'Content-Disposition',
+        `${dispositionType}; filename="${safeDownloadName}"`
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+
+      const stream = Readable.from(fileBuffer);
+      stream.on('error', (err) => next(err));
+      return stream.pipe(res);
+    }
+
     const filePath = resolveSafeResumePath(resume.storedName);
     if (!filePath || !fs.existsSync(filePath)) {
       return res.status(404).json({
@@ -290,13 +401,6 @@ const downloadResume = async (req, res, next) => {
         message: 'Resume file could not be found on storage.',
       });
     }
-
-    const dispositionType =
-      req.query.preview === 'true' && resume.mimeType === 'application/pdf'
-        ? 'inline'
-        : 'attachment';
-
-    const safeDownloadName = sanitizeDisplayFilename(resume.originalName);
 
     res.setHeader('Content-Type', resume.mimeType);
     res.setHeader(
@@ -337,10 +441,16 @@ const deleteResume = async (req, res, next) => {
     }
 
     const wasActive = resume.isActive;
-    const storedName = resume.storedName;
+    const assetSnapshot = {
+      storageDriver: resume.storageDriver,
+      storedName: resume.storedName,
+      cloudPublicId: resume.cloudPublicId,
+      cloudResourceType: resume.cloudResourceType,
+      cloudDeliveryType: resume.cloudDeliveryType,
+    };
 
     await resume.deleteOne();
-    deleteStoredResumeFile(storedName);
+    await cleanupStoredResumeAsset(assetSnapshot);
 
     if (wasActive) {
       const newestRemaining = await Resume.findOne({ student: req.user._id }).sort({

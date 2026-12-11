@@ -1,11 +1,13 @@
+const crypto = require('crypto');
 const path = require('path');
+const cloudinaryService = require('../config/cloudinary');
 const Interview = require('../models/Interview');
 const Resume = require('../models/Resume');
 const User = require('../models/User');
 const {
   AVATAR_PUBLIC_PREFIX,
   deleteStoredAvatarFile,
-  verifyImageMagicBytes,
+  verifyImageMagicBytesFromBuffer,
 } = require('../utils/avatarStorage');
 
 const roundOneDecimal = (num) => Math.round(num * 10) / 10;
@@ -551,14 +553,36 @@ const updateOnboardingStatus = async (req, res, next) => {
   }
 };
 
-const safelyCleanupAvatarFileIfUnused = async (userId, previousPicture) => {
-  if (!previousPicture) return;
+const safelyCleanupAvatarFileIfUnused = async (
+  userId,
+  previousPicture,
+  previousPublicId = ''
+) => {
+  if (!previousPicture && !previousPublicId) return;
   try {
+    const referenceConditions = [];
+    if (previousPicture) {
+      referenceConditions.push({ profilePicture: previousPicture });
+    }
+    if (previousPublicId) {
+      referenceConditions.push({ profilePicturePublicId: previousPublicId });
+    }
+
     const stillReferenced = await User.exists({
       _id: { $ne: userId },
-      profilePicture: previousPicture,
+      $or: referenceConditions,
     });
-    if (!stillReferenced) {
+    if (stillReferenced) return;
+
+    if (previousPublicId) {
+      await cloudinaryService.deleteAsset(previousPublicId, {
+        resourceType: 'image',
+        deliveryType: 'upload',
+      });
+    } else if (
+      previousPicture &&
+      previousPicture.startsWith(`${AVATAR_PUBLIC_PREFIX}/`)
+    ) {
       deleteStoredAvatarFile(previousPicture);
     }
   } catch {
@@ -568,7 +592,7 @@ const safelyCleanupAvatarFileIfUnused = async (userId, previousPicture) => {
 
 /**
  * POST /api/student/profile/picture
- * Uploads and persists a validated JPG/PNG/WebP profile picture for the authenticated user.
+ * Uploads and persists a validated JPG/PNG/WebP profile picture to Cloudinary.
  */
 const uploadProfilePicture = async (req, res, next) => {
   if (!req.file) {
@@ -578,12 +602,14 @@ const uploadProfilePicture = async (req, res, next) => {
     });
   }
 
-  const storedName = req.file.filename;
-  const ext = path.extname(storedName).toLowerCase();
+  const ext = path.extname(String(req.file.originalname || '')).toLowerCase();
+  let uploadedPublicId = '';
 
   try {
-    if (!req.file.size || !verifyImageMagicBytes(req.file.path, ext)) {
-      deleteStoredAvatarFile(storedName);
+    if (
+      !req.file.size ||
+      !verifyImageMagicBytesFromBuffer(req.file.buffer, ext)
+    ) {
       return res.status(400).json({
         success: false,
         message:
@@ -591,14 +617,37 @@ const uploadProfilePicture = async (req, res, next) => {
       });
     }
 
+    const targetPublicId = `${req.user._id}_${crypto.randomUUID()}`;
+    const uploadResult = await cloudinaryService.uploadBuffer(req.file.buffer, {
+      folder: cloudinaryService.CLOUDINARY_FOLDERS.PROFILE_PICTURES,
+      public_id: targetPublicId,
+      resource_type: 'image',
+      type: 'upload',
+      overwrite: false,
+      transformation: [
+        { width: 512, height: 512, crop: 'limit' },
+        { quality: 'auto', fetch_format: 'auto' },
+      ],
+    });
+
+    uploadedPublicId = uploadResult.public_id;
     const previousPicture = req.user.profilePicture || '';
-    const nextPicture = `${AVATAR_PUBLIC_PREFIX}/${storedName}`;
+    const previousPublicId = req.user.profilePicturePublicId || '';
+    const nextPicture = uploadResult.secure_url || uploadResult.url || '';
 
     req.user.profilePicture = nextPicture;
+    req.user.profilePicturePublicId = uploadedPublicId;
     await req.user.save();
 
-    if (previousPicture && previousPicture !== nextPicture) {
-      await safelyCleanupAvatarFileIfUnused(req.user._id, previousPicture);
+    if (
+      (previousPicture && previousPicture !== nextPicture) ||
+      (previousPublicId && previousPublicId !== uploadedPublicId)
+    ) {
+      await safelyCleanupAvatarFileIfUnused(
+        req.user._id,
+        previousPicture,
+        previousPublicId
+      );
     }
 
     return res.status(200).json({
@@ -607,10 +656,22 @@ const uploadProfilePicture = async (req, res, next) => {
       user: sanitizeProfileUser(req.user),
     });
   } catch (error) {
-    try {
-      deleteStoredAvatarFile(storedName);
-    } catch {
-      // Ignore cleanup failure
+    if (uploadedPublicId) {
+      try {
+        await cloudinaryService.deleteAsset(uploadedPublicId, {
+          resourceType: 'image',
+          deliveryType: 'upload',
+        });
+      } catch {
+        // Ignore rollback failure
+      }
+    }
+    if (error?.statusCode === 503 || error?.statusCode === 502) {
+      return res.status(error.statusCode).json({
+        success: false,
+        code: error.code,
+        message: error.message,
+      });
     }
     next(error);
   }
@@ -623,7 +684,8 @@ const uploadProfilePicture = async (req, res, next) => {
 const removeProfilePicture = async (req, res, next) => {
   try {
     const previousPicture = req.user.profilePicture || '';
-    if (!previousPicture) {
+    const previousPublicId = req.user.profilePicturePublicId || '';
+    if (!previousPicture && !previousPublicId) {
       return res.status(200).json({
         success: true,
         message: 'Profile picture removed.',
@@ -632,9 +694,14 @@ const removeProfilePicture = async (req, res, next) => {
     }
 
     req.user.profilePicture = '';
+    req.user.profilePicturePublicId = '';
     await req.user.save();
 
-    await safelyCleanupAvatarFileIfUnused(req.user._id, previousPicture);
+    await safelyCleanupAvatarFileIfUnused(
+      req.user._id,
+      previousPicture,
+      previousPublicId
+    );
 
     return res.status(200).json({
       success: true,

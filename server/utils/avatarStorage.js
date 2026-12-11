@@ -82,6 +82,47 @@ const getAvatarMimeType = (filenameOrExt) => {
   return AVATAR_MIME_BY_EXTENSION.get(ext) || 'application/octet-stream';
 };
 
+const matchesImageMagicBytes = (header, bytesRead, expectedExt) => {
+  if (!header || bytesRead < 3) return false;
+
+  const ext = String(expectedExt || '').toLowerCase();
+  if (ext === '.jpg' || ext === '.jpeg') {
+    return header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
+  }
+
+  if (ext === '.png') {
+    return (
+      bytesRead >= 8 &&
+      header[0] === 0x89 &&
+      header[1] === 0x50 &&
+      header[2] === 0x4e &&
+      header[3] === 0x47 &&
+      header[4] === 0x0d &&
+      header[5] === 0x0a &&
+      header[6] === 0x1a &&
+      header[7] === 0x0a
+    );
+  }
+
+  if (ext === '.webp') {
+    return (
+      bytesRead >= 12 &&
+      header.toString('ascii', 0, 4) === 'RIFF' &&
+      header.toString('ascii', 8, 12) === 'WEBP'
+    );
+  }
+
+  return false;
+};
+
+/**
+ * Verifies an in-memory uploaded image Buffer header matches the claimed extension.
+ */
+const verifyImageMagicBytesFromBuffer = (buffer, expectedExt) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 3) return false;
+  return matchesImageMagicBytes(buffer, Math.min(buffer.length, 12), expectedExt);
+};
+
 /**
  * Verifies the uploaded file header magic bytes match the claimed image extension
  * (JPEG, PNG, or WebP) so spoofed MIME types or non-image files are rejected.
@@ -92,36 +133,7 @@ const verifyImageMagicBytes = (filePath, expectedExt) => {
     try {
       const header = Buffer.alloc(12);
       const bytesRead = fs.readSync(fd, header, 0, 12, 0);
-      if (bytesRead < 3) return false;
-
-      const ext = String(expectedExt || '').toLowerCase();
-      if (ext === '.jpg' || ext === '.jpeg') {
-        return header[0] === 0xff && header[1] === 0xd8 && header[2] === 0xff;
-      }
-
-      if (ext === '.png') {
-        return (
-          bytesRead >= 8 &&
-          header[0] === 0x89 &&
-          header[1] === 0x50 &&
-          header[2] === 0x4e &&
-          header[3] === 0x47 &&
-          header[4] === 0x0d &&
-          header[5] === 0x0a &&
-          header[6] === 0x1a &&
-          header[7] === 0x0a
-        );
-      }
-
-      if (ext === '.webp') {
-        return (
-          bytesRead >= 12 &&
-          header.toString('ascii', 0, 4) === 'RIFF' &&
-          header.toString('ascii', 8, 12) === 'WEBP'
-        );
-      }
-
-      return false;
+      return matchesImageMagicBytes(header, bytesRead, expectedExt);
     } finally {
       fs.closeSync(fd);
     }
@@ -140,4 +152,5 @@ module.exports = {
   deleteStoredAvatarFile,
   getAvatarMimeType,
   verifyImageMagicBytes,
+  verifyImageMagicBytesFromBuffer,
 };

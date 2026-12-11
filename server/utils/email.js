@@ -4,21 +4,35 @@ const PLACEHOLDER_VALUES = new Set([
   'your_smtp_email_here',
   'your_smtp_app_password_here',
   'your_email@example.com',
+  'your_smtp_user_here',
+  'your_smtp_pass_here',
+  'your_smtp_from_here',
+  'your_brevo_smtp_login_here',
+  'your_brevo_smtp_key_here',
+  'your_verified_sender_email_here',
 ]);
 
 /**
- * Checks whether all required SMTP environment variables are configured.
+ * Checks whether all required SMTP environment variables (including explicit SMTP_FROM) are configured.
  */
 const isSmtpConfigured = () => {
-  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS } = process.env;
+  const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM } = process.env;
 
-  if (!SMTP_HOST || !SMTP_PORT || !SMTP_USER || !SMTP_PASS) {
+  const host = String(SMTP_HOST || '').trim();
+  const port = Number(SMTP_PORT);
+  const user = String(SMTP_USER || '').trim();
+  const pass = String(SMTP_PASS || '').trim();
+  const from = String(SMTP_FROM || '').trim();
+
+  if (!host || !Number.isInteger(port) || port <= 0 || !user || !pass || !from) {
     return false;
   }
 
   if (
-    PLACEHOLDER_VALUES.has(SMTP_USER.trim()) ||
-    PLACEHOLDER_VALUES.has(SMTP_PASS.trim())
+    PLACEHOLDER_VALUES.has(host) ||
+    PLACEHOLDER_VALUES.has(user) ||
+    PLACEHOLDER_VALUES.has(pass) ||
+    PLACEHOLDER_VALUES.has(from)
   ) {
     return false;
   }
@@ -27,20 +41,25 @@ const isSmtpConfigured = () => {
 };
 
 /**
- * Creates a Nodemailer transporter using environment variables.
+ * Creates a hardened Nodemailer SMTP transporter (compatible with Brevo SMTP).
  */
 const createTransporter = () => {
   const port = Number(process.env.SMTP_PORT) || 587;
-  const secure = process.env.SMTP_SECURE === 'true' || port === 465;
+  const secure =
+    String(process.env.SMTP_SECURE || '').trim().toLowerCase() === 'true' ||
+    port === 465;
 
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
+    host: String(process.env.SMTP_HOST || '').trim(),
     port,
     secure,
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+      user: String(process.env.SMTP_USER || '').trim(),
+      pass: String(process.env.SMTP_PASS || '').trim(),
     },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   });
 };
 
@@ -54,7 +73,7 @@ const escapeHtml = (value = '') =>
 
 /**
  * Sends a password reset email with a single-use reset link.
- * Never logs the reset token or SMTP credentials.
+ * Requires explicit SMTP_FROM and never logs reset tokens or credentials.
  */
 const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
   if (!isSmtpConfigured()) {
@@ -64,8 +83,7 @@ const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
   }
 
   const transporter = createTransporter();
-  const fromAddress =
-    process.env.SMTP_FROM || `INTERVEXA <${process.env.SMTP_USER}>`;
+  const fromAddress = String(process.env.SMTP_FROM).trim();
   const safeName = escapeHtml(name || 'User');
 
   await transporter.sendMail({
@@ -99,5 +117,6 @@ const sendPasswordResetEmail = async ({ to, name, resetUrl }) => {
 
 module.exports = {
   isSmtpConfigured,
+  createTransporter,
   sendPasswordResetEmail,
 };

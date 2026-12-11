@@ -45,6 +45,21 @@ const resumeSchema = new mongoose.Schema(
       enum: ['local', 'cloud'],
       default: 'local',
     },
+    cloudPublicId: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    cloudResourceType: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    cloudDeliveryType: {
+      type: String,
+      trim: true,
+      default: '',
+    },
     isActive: {
       type: Boolean,
       default: false,

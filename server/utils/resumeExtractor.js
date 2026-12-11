@@ -3,6 +3,7 @@ const path = require('path');
 const pdfParse = require('pdf-parse/lib/pdf-parse');
 const mammoth = require('mammoth');
 const WordExtractor = require('word-extractor');
+const cloudinaryService = require('../config/cloudinary');
 const { resolveSafeResumePath } = require('./resumeStorage');
 
 const MIN_READABLE_CHARS = 30;
@@ -362,41 +363,22 @@ const parseResumeContent = (rawText) => {
 };
 
 /**
- * Reads an uploaded resume file from private local storage and extracts actual text.
- * Throws explicit ResumeExtractionError on missing, empty, corrupted, unsupported, or scanned files.
+ * Extracts and analyzes resume content from an in-memory Buffer (.pdf, .docx, or .doc).
  */
-const extractAndAnalyzeResume = async (resumeDoc) => {
-  if (!resumeDoc || !resumeDoc.storedName) {
-    throw new ResumeExtractionError(
-      'MISSING_RESUME',
-      'Resume record is invalid or missing.'
-    );
-  }
-
-  const safePath = resolveSafeResumePath(resumeDoc.storedName);
-  if (!safePath || !fs.existsSync(safePath)) {
-    throw new ResumeExtractionError(
-      'MISSING_FILE',
-      'The stored resume file could not be found on the server. Please re-upload your resume.',
-      404
-    );
-  }
-
-  const stats = fs.statSync(safePath);
-  if (!stats.isFile() || stats.size === 0) {
+const extractAndAnalyzeResumeBuffer = async (buffer, extension) => {
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new ResumeExtractionError(
       'EMPTY_FILE',
       'The uploaded resume file is empty. Please upload a valid non-empty resume.'
     );
   }
 
-  const ext = (resumeDoc.extension || path.extname(safePath)).toLowerCase();
+  const ext = String(extension || '').toLowerCase();
   let rawText = '';
 
   if (ext === '.pdf') {
     let parsed;
     try {
-      const buffer = fs.readFileSync(safePath);
       // Copy into an unpooled Uint8Array so pdf.js never misreads pooled Buffers with byteOffset > 0
       parsed = await pdfParse(Uint8Array.from(buffer));
     } catch {
@@ -417,7 +399,7 @@ const extractAndAnalyzeResume = async (resumeDoc) => {
     }
   } else if (ext === '.docx') {
     try {
-      const result = await mammoth.extractRawText({ path: safePath });
+      const result = await mammoth.extractRawText({ buffer });
       rawText = cleanExtractedText(result?.value || '');
     } catch {
       throw new ResumeExtractionError(
@@ -436,7 +418,7 @@ const extractAndAnalyzeResume = async (resumeDoc) => {
   } else if (ext === '.doc') {
     try {
       const extractor = new WordExtractor();
-      const doc = await extractor.extract(safePath);
+      const doc = await extractor.extract(buffer);
       const parts = [
         doc.getHeaders?.({ includeFooters: false }) || '',
         doc.getBody?.() || '',
@@ -468,10 +450,86 @@ const extractAndAnalyzeResume = async (resumeDoc) => {
   return parseResumeContent(rawText);
 };
 
+/**
+ * Reads a resume from an in-memory buffer, Cloudinary private storage, or legacy local storage
+ * and extracts structured text and skills.
+ */
+const extractAndAnalyzeResume = async (resumeDoc) => {
+  if (!resumeDoc) {
+    throw new ResumeExtractionError(
+      'MISSING_RESUME',
+      'Resume record is invalid or missing.'
+    );
+  }
+
+  if (Buffer.isBuffer(resumeDoc.buffer)) {
+    return extractAndAnalyzeResumeBuffer(resumeDoc.buffer, resumeDoc.extension);
+  }
+
+  if (resumeDoc.storageDriver === 'cloud') {
+    const publicId = resumeDoc.cloudPublicId || resumeDoc.storedName;
+    if (!publicId) {
+      throw new ResumeExtractionError(
+        'MISSING_FILE',
+        'The stored resume reference could not be resolved. Please re-upload your resume.',
+        404
+      );
+    }
+
+    let buffer;
+    try {
+      buffer = await cloudinaryService.fetchPrivateBuffer(publicId, {
+        resourceType: resumeDoc.cloudResourceType || 'raw',
+        deliveryType: resumeDoc.cloudDeliveryType || 'authenticated',
+      });
+    } catch (error) {
+      throw new ResumeExtractionError(
+        error.code || 'MISSING_FILE',
+        error.statusCode === 503
+          ? error.message
+          : 'The stored resume file could not be retrieved from cloud storage. Please re-upload your resume.',
+        error.statusCode || 404
+      );
+    }
+
+    const ext = (resumeDoc.extension || path.extname(publicId)).toLowerCase();
+    return extractAndAnalyzeResumeBuffer(buffer, ext);
+  }
+
+  if (!resumeDoc.storedName) {
+    throw new ResumeExtractionError(
+      'MISSING_RESUME',
+      'Resume record is invalid or missing.'
+    );
+  }
+
+  const safePath = resolveSafeResumePath(resumeDoc.storedName);
+  if (!safePath || !fs.existsSync(safePath)) {
+    throw new ResumeExtractionError(
+      'MISSING_FILE',
+      'The stored resume file could not be found on the server. Please re-upload your resume.',
+      404
+    );
+  }
+
+  const stats = fs.statSync(safePath);
+  if (!stats.isFile() || stats.size === 0) {
+    throw new ResumeExtractionError(
+      'EMPTY_FILE',
+      'The uploaded resume file is empty. Please upload a valid non-empty resume.'
+    );
+  }
+
+  const ext = (resumeDoc.extension || path.extname(safePath)).toLowerCase();
+  const buffer = fs.readFileSync(safePath);
+  return extractAndAnalyzeResumeBuffer(buffer, ext);
+};
+
 module.exports = {
   SKILL_CATALOG,
   ResumeExtractionError,
   cleanExtractedText,
   parseResumeContent,
+  extractAndAnalyzeResumeBuffer,
   extractAndAnalyzeResume,
 };

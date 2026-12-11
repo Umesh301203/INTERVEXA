@@ -2,7 +2,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
-const { isSmtpConfigured, sendPasswordResetEmail } = require('../utils/email');
+const emailService = require('../utils/email');
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
@@ -56,6 +56,31 @@ const normalizeSkills = (skillsInput) => {
 
 const hashResetToken = (rawToken) =>
   crypto.createHash('sha256').update(rawToken).digest('hex');
+
+const resolveFrontendBaseUrl = () => {
+  const configuredFrontend = String(process.env.FRONTEND_URL || '').trim();
+  const fallbackClient = (process.env.CLIENT_URL || 'http://localhost:5173')
+    .split(',')[0]
+    .trim();
+  const candidate = configuredFrontend || fallbackClient || 'http://localhost:5173';
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    const err = new Error('Frontend reset URL configuration is invalid.');
+    err.statusCode = 500;
+    throw err;
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    const err = new Error('Frontend reset URL must use http or https protocol.');
+    err.statusCode = 500;
+    throw err;
+  }
+
+  return `${parsed.origin}${parsed.pathname.replace(/\/+$/, '')}`.replace(/\/+$/, '');
+};
 
 /**
  * POST /api/auth/register
@@ -225,7 +250,7 @@ const forgotPassword = async (req, res, next) => {
       });
     }
 
-    if (!isSmtpConfigured()) {
+    if (!emailService.isSmtpConfigured()) {
       return res.status(503).json({
         success: false,
         code: 'SMTP_NOT_CONFIGURED',
@@ -233,6 +258,8 @@ const forgotPassword = async (req, res, next) => {
           'Password reset email delivery is not configured yet. Please configure SMTP settings in server/.env.',
       });
     }
+
+    const clientBaseUrl = resolveFrontendBaseUrl();
 
     const genericResponse = {
       success: true,
@@ -252,15 +279,10 @@ const forgotPassword = async (req, res, next) => {
     user.resetPasswordExpires = new Date(Date.now() + RESET_TOKEN_TTL_MS);
     await user.save({ validateBeforeSave: false });
 
-    const clientBaseUrl = (
-      (process.env.CLIENT_URL || 'http://localhost:5173')
-        .split(',')[0]
-        .trim() || 'http://localhost:5173'
-    ).replace(/\/+$/, '');
     const resetUrl = `${clientBaseUrl}/reset-password/${rawToken}`;
 
     try {
-      await sendPasswordResetEmail({
+      await emailService.sendPasswordResetEmail({
         to: user.email,
         name: user.name,
         resetUrl,
@@ -332,6 +354,7 @@ const resetPassword = async (req, res, next) => {
     }
 
     user.password = await bcrypt.hash(String(password), 12);
+    user.passwordChangedAt = new Date();
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     await user.save();

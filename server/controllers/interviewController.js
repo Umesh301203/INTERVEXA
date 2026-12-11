@@ -406,7 +406,12 @@ const validateAndExtractStudentResume = async (input, userId) => {
   }
 
   try {
-    const resumeProfile = await extractAndAnalyzeResume(resume);
+    const resumeProfile =
+      resume.extractionStatus === 'ready' &&
+      resume.extractedSummary &&
+      Array.isArray(resume.extractedSummary.detectedSkills)
+        ? resume.extractedSummary
+        : await extractAndAnalyzeResume(resume);
     return {
       resume,
       resumeProfile,

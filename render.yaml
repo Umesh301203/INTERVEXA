@@ -20,10 +20,12 @@ services:
         value: 7d
       - key: CLIENT_URL
         sync: false
+      - key: FRONTEND_URL
+        sync: false
       - key: ADMIN_PASSWORD
         sync: false
       - key: SMTP_HOST
-        sync: false
+        value: smtp-relay.brevo.com
       - key: SMTP_PORT
         value: 587
       - key: SMTP_SECURE
@@ -33,4 +35,10 @@ services:
       - key: SMTP_PASS
         sync: false
       - key: SMTP_FROM
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
         sync: false
